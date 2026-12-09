@@ -93,17 +93,29 @@ Node* createNode(int value)
 }
 
 // Подумайте, почему тут двойной указатель. Напришите ответ в комментариях кода
+// Ответ: чтобы обнулить сам указатель g.head в вызывающей функции, а не только локальную копию.
 void clearList(Node** head)
 {
-    //Реализовать самостоятельно
-
-
+    while (*head != nullptr) {
+        Node* temp = *head;
+        *head = (*head)->next;
+        delete temp;
+    }
 }
 
 //Создание списка из массива
 void buildListFromArray(Node** head, int *mas, int size)
 {
-    //????????????????????
+    clearList(head); // Очищаем старый список
+    if (size <= 0) return;
+
+    *head = createNode(mas[0]);
+    Node* current = *head;
+
+    for (int i = 1; i < size; ++i) {
+        current->next = createNode(mas[i]);
+        current = current->next;
+    }
 }
 
 
