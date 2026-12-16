@@ -132,23 +132,47 @@ int findMax(Node* head)
 //                     Генерация данных. Тут используем вашу функцию по генерации данных
 // ============================================================
 
-//int * crateArray(int size, int minVal, int maxVal, int type)
+// Функция для генерации массива
+int* createArray(int size, int minVal, int maxVal, int type) {
+    int* arr = new int[size];
+    QRandomGenerator* rng = QRandomGenerator::global();
 
-
-
-//!!!!Нужно сгенерировать данные , что бы увидеть результат!!!
-void generateNewData()
-{
-    //Тут задается общее количество переменных. и генерируются данные
-    const int SIZE = 16;
-    //int *arr = createArray(SIZE, g.genMin, g.genMax, g.arrayType);
-    //createListFromArray(g.head, arr)
-    //Инициализация состояния g
-//    g.size     = SIZE;
-//    g.maxValue = findMax(g.head);
-//    if (g.maxValue < 1) g.maxValue = 1;
+    for (int i = 0; i < size; ++i) {
+        if (type == 0) { // Случайный
+            arr[i] = rng->bounded(minVal, maxVal + 1);
+        } else if (type == 1) { // Обратный порядок
+            arr[i] = maxVal - (maxVal - minVal) * i / (size > 1 ? size - 1 : 1);
+        } else if (type == 2) { // Почти отсортированный
+            arr[i] = minVal + (maxVal - minVal) * i / (size > 1 ? size - 1 : 1);
+            // Немного перемешаем соседние элементы
+            if (i > 0 && rng->bounded(100) < 20) { 
+                std::swap(arr[i], arr[i-1]);
+            }
+        } else { // Мало уникальных
+            arr[i] = minVal + rng->bounded(0, 4); // Значения только от minVal до minVal+3
+        }
+    }
+    return arr;
 }
 
+void generateNewData()
+{
+    const int SIZE = 16;
+    
+    // Генерируем массив
+    int *arr = createArray(SIZE, g.genMin, g.genMax, g.arrayType);
+    
+    // Строим список из массива
+    buildListFromArray(&(g.head), arr, SIZE);
+    
+    // Очищаем память от массива (он больше не нужен)
+    delete[] arr; 
+
+    // Инициализация состояния g
+    g.size     = SIZE;
+    g.maxValue = findMax(g.head);
+    if (g.maxValue < 1) g.maxValue = 1;
+}
 // ============================================================
 void resetAlgorithmState()
 {
@@ -248,14 +272,62 @@ bool stepBubble()
 // -------------------- Ваша сортировка -----------------
 bool someSort()
 {
+    if (!g.head || g.size < 2) return true;
 
+    // --- PhaseMove: расставляем индексы ---
+    if (g.phase == PhaseMove) {
+        if (!g.innerStarted) {
+            // Если прошли все элементы, сортировка завершена
+            if (g.pass >= g.size - 1) return true; 
+            
+            // Ставим i на текущий проход
+            g.iNode = g.head;
+            for (int k = 0; k < g.pass; ++k) g.iNode = g.iNode->next;
+            
+            g.minNode = g.iNode; // Изначально минимум - это i
+            g.jNode = g.iNode->next; // j начинает со следующего элемента
+            g.innerStarted = true;
+            return false;
+        }
 
-    return false;
-}
-// -------------------- Insertion --------------------
-bool stepInsertion()
-{
-    //Эта функция не нужна, убрать!
+        if (g.jNode) {
+            // Сравниваем текущий минимум и j
+            startBlink(g.minNode, g.jNode);
+            return false;
+        }
+
+        // Конец внутреннего цикла (j дошел до конца)
+        g.innerStarted = false;
+        g.jNode = nullptr;
+        g.comparing1 = g.comparing2 = nullptr;
+        
+        // Меняем местами i-элемент и найденный минимум
+        if (g.iNode && g.minNode && g.iNode != g.minNode) {
+            std::swap(g.iNode->value, g.minNode->value);
+            g.swaps++;
+        }
+        
+        g.pass++;
+        g.phase = PhaseMove;
+        return false;
+    }
+
+    // --- PhaseAction: делаем сравнение ---
+    if (g.phase == PhaseAction) {
+        g.comparing1 = g.minNode;
+        g.comparing2 = g.jNode;
+        g.comparisons++;
+
+        // Если нашли элемент меньше текущего минимума
+        if (g.jNode->value < g.minNode->value) {
+            g.minNode = g.jNode;
+        }
+        
+        g.jNode = g.jNode->next;
+        g.comparing1 = g.comparing2 = nullptr;
+        g.phase = PhaseMove; // Следующий тик покажет перемещение индексов
+        return false;
+    }
 
     return false;
 }
@@ -354,7 +426,7 @@ public:
 
         comboAlgo = new QComboBox;
         comboAlgo->addItem("Bubble Sort");
-        comboAlgo->addItem("Your SORT!!!!!!");
+        comboAlgo->addItem("Selection Sort");
 
 
 
@@ -470,7 +542,7 @@ private slots:
 
         switch (g.algo) {
         case 0: done = stepBubble();     break;
-
+        case 1: done = someSort();   break;
         }
 
         updateStats();
@@ -547,7 +619,7 @@ private:
     void updateStats()
     {
         // что здесь объявляем????
-        const char* names[] = {"Bubble"};
+        const char* names[] = {"Bubble", "Selection"};
 
         statsLabel->setText(
             QString("[%1]   Сравнений: %2    Обменов: %3    Элементов: %4")
