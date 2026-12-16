@@ -6,3 +6,5 @@ TARGET = SortVisualizerQt
 TEMPLATE = app
 
 SOURCES += main.cpp
+
+HEADERS += sortvisualizer.h

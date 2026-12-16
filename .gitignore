@@ -1,2 +1,7 @@
 output/
-build/
+build/*.pro.user
+.qtcreator/
+build-*/
+*.o
+moc_*.cpp
+main.moc

@@ -23,60 +23,10 @@
 #include <QPaintEvent>
 #include <QRandomGenerator>
 #include <algorithm>
+#include "sortvisualizer.h"
 #include <vector>
 
 // ============================================================
-struct Node {
-    int   value;
-    Node* next;
-};
-
-// Фазы визуализации одного шага
-enum VisPhase {
-    PhaseMove,      // индекс(ы) только что переместились
-    PhaseBlink,     // мигаем сравниваемые элементы
-    PhaseAction     // выполняем сравнение / обмен
-};
-
-// ============================================================
-
-//Структура которя описывает текущее состояние шага. Посмотрите на параметры. Можно модифицировать
-struct State {
-    Node* head;
-    int   size;
-    int   maxValue;
-
-    int   algo;                 // 0 Bubble, 1 Your Method
-
-    int   genMin;
-    int   genMax;
-    int   arrayType;
-
-    // Индексы алгоритма
-    int   pass;
-    Node* iNode;                // внешний индекс  → ЗЕЛЁНЫЙ
-    Node* jNode;                // внутренний индекс → ЖЁЛТЫЙ
-    Node* minNode;              // для Selection
-    int   key;
-    bool  innerStarted;
-
-    // Подсветка сравнения
-    Node* comparing1;
-    Node* comparing2;
-
-    // Управление фазами
-    VisPhase phase;
-    int      blinkLeft;         // сколько тиков мигания осталось
-
-    int   comparisons;
-    int   swaps;
-
-    bool  running;
-    bool  finished;
-    int   speedMs;
-};
-
-
 //Состояние объявляем глобальным
 State g;
 
