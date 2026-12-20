@@ -1,12 +1,6 @@
 /*
  * Визуализация сортировок — Qt 5.15
  * Односвязный список
- *
- * Наглядный сценарий:
- *   1. Индексы двигаются (зелёный = i, жёлтый = j)
- *   2. После перемещения — мигание (красные)
- *   3. Затем сравнение / обмен
- *   4. Индекс продолжает движение
  */
 
 #include <QApplication>
@@ -24,14 +18,11 @@
 #include <QRandomGenerator>
 #include <algorithm>
 #include "sortvisualizer.h"
-#include <vector>
 
-// ============================================================
-//Состояние объявляем глобальным
 State g;
 
 // ============================================================
-//                     Для списка
+//                     Список
 // ============================================================
 
 Node* createNode(int value)
@@ -42,8 +33,7 @@ Node* createNode(int value)
     return n;
 }
 
-// Подумайте, почему тут двойной указатель. Напришите ответ в комментариях кода
-// Ответ: чтобы обнулить сам указатель g.head в вызывающей функции, а не только локальную копию.
+// двойной указатель чтобы обнулить g.head снаружи
 void clearList(Node** head)
 {
     while (*head != nullptr) {
@@ -53,10 +43,9 @@ void clearList(Node** head)
     }
 }
 
-//Создание списка из массива
 void buildListFromArray(Node** head, int *mas, int size)
 {
-    clearList(head); // Очищаем старый список
+    clearList(head);
     if (size <= 0) return;
 
     *head = createNode(mas[0]);
@@ -68,7 +57,6 @@ void buildListFromArray(Node** head, int *mas, int size)
     }
 }
 
-
 int findMax(Node* head)
 {
     if (!head) return 1;
@@ -79,27 +67,25 @@ int findMax(Node* head)
 }
 
 // ============================================================
-//                     Генерация данных. Тут используем вашу функцию по генерации данных
+//                     Генерация
 // ============================================================
 
-// Функция для генерации массива
 int* createArray(int size, int minVal, int maxVal, int type) {
     int* arr = new int[size];
     QRandomGenerator* rng = QRandomGenerator::global();
 
     for (int i = 0; i < size; ++i) {
-        if (type == 0) { // Случайный
+        if (type == 0) {
             arr[i] = rng->bounded(minVal, maxVal + 1);
-        } else if (type == 1) { // Обратный порядок
+        } else if (type == 1) {
             arr[i] = maxVal - (maxVal - minVal) * i / (size > 1 ? size - 1 : 1);
-        } else if (type == 2) { // Почти отсортированный
+        } else if (type == 2) {
             arr[i] = minVal + (maxVal - minVal) * i / (size > 1 ? size - 1 : 1);
-            // Немного перемешаем соседние элементы
-            if (i > 0 && rng->bounded(100) < 20) { 
+            if (i > 0 && rng->bounded(100) < 20) {
                 std::swap(arr[i], arr[i-1]);
             }
-        } else { // Мало уникальных
-            arr[i] = minVal + rng->bounded(0, 4); // Значения только от minVal до minVal+3
+        } else {
+            arr[i] = minVal + rng->bounded(0, 4);
         }
     }
     return arr;
@@ -108,21 +94,15 @@ int* createArray(int size, int minVal, int maxVal, int type) {
 void generateNewData()
 {
     const int SIZE = 16;
-    
-    // Генерируем массив
     int *arr = createArray(SIZE, g.genMin, g.genMax, g.arrayType);
-    
-    // Строим список из массива
     buildListFromArray(&(g.head), arr, SIZE);
-    
-    // Очищаем память от массива (он больше не нужен)
-    delete[] arr; 
+    delete[] arr;
 
-    // Инициализация состояния g
     g.size     = SIZE;
     g.maxValue = findMax(g.head);
     if (g.maxValue < 1) g.maxValue = 1;
 }
+
 // ============================================================
 void resetAlgorithmState()
 {
@@ -130,7 +110,6 @@ void resetAlgorithmState()
     g.iNode        = g.head;
     g.jNode        = nullptr;
     g.minNode      = nullptr;
-    g.key          = 0;
     g.innerStarted = false;
 
     g.comparing1   = nullptr;
@@ -147,19 +126,14 @@ void resetAlgorithmState()
 }
 
 // ============================================================
-//          ПОШАГОВЫЕ АЛГОРИТМЫ С ФАЗАМИ ВИЗУАЛИЗАЦИИ
-//
-//  Типичный цикл одного сравнения:
-//    PhaseMove  → показали, куда переехали индексы (зелёный/жёлтый)
-//    PhaseBlink → мигаем пару красным
-//    PhaseAction→ делаем сравнение/обмен и готовим следующий ход
+//   Шаги алгоритмов. Один шаг = Move -> Blink -> Action
 // ============================================================
 
 void startBlink(Node* a, Node* b)
 {
     g.comparing1 = a;
     g.comparing2 = b;
-    g.blinkLeft  = 5;          // количество переключений
+    g.blinkLeft  = 5;
     g.phase      = PhaseBlink;
 }
 
@@ -168,22 +142,18 @@ bool stepBubble()
 {
     if (!g.head || g.size < 2) return true;
 
-    // --- PhaseMove: двигаем j ---
     if (g.phase == PhaseMove) {
         if (!g.innerStarted) {
             g.jNode = g.head;
             g.innerStarted = true;
-            // показали начальное положение j
             return false;
         }
 
         if (g.jNode && g.jNode->next) {
-            // Готовимся сравнивать текущую пару → запускаем мигание
             startBlink(g.jNode, g.jNode->next);
             return false;
         }
 
-        // Конец прохода
         g.pass++;
         g.innerStarted = false;
         g.jNode = nullptr;
@@ -196,9 +166,6 @@ bool stepBubble()
         return false;
     }
 
-    // --- PhaseBlink обрабатывается в onTimer (просто мигаем) ---
-
-    // --- PhaseAction: реальное сравнение ---
     if (g.phase == PhaseAction) {
         g.comparing1 = g.jNode;
         g.comparing2 = g.jNode->next;
@@ -209,73 +176,76 @@ bool stepBubble()
             g.swaps++;
         }
 
-        // Сдвигаем j дальше
         g.jNode = g.jNode->next;
         g.comparing1 = g.comparing2 = nullptr;
-        g.phase = PhaseMove;       // следующий тик покажет новое положение j
+        g.phase = PhaseMove;
         return false;
     }
 
     return false;
 }
 
-// -------------------- Ваша сортировка -----------------
-bool someSort()
+// -------------------- Insertion (swap-вариант) --------------------
+bool stepInsertion()
 {
     if (!g.head || g.size < 2) return true;
 
-    // --- PhaseMove: расставляем индексы ---
     if (g.phase == PhaseMove) {
         if (!g.innerStarted) {
-            // Если прошли все элементы, сортировка завершена
-            if (g.pass >= g.size - 1) return true; 
-            
-            // Ставим i на текущий проход
+            if (g.pass >= g.size - 1) return true;
+            g.pass++;
+
+            // ставим iNode на позицию pass
             g.iNode = g.head;
-            for (int k = 0; k < g.pass; ++k) g.iNode = g.iNode->next;
-            
-            g.minNode = g.iNode; // Изначально минимум - это i
-            g.jNode = g.iNode->next; // j начинает со следующего элемента
+            for (int k = 0; k < g.pass; ++k) {
+                g.iNode = g.iNode->next;
+                if (!g.iNode) return true;
+            }
+
+            g.jNode = g.iNode;
             g.innerStarted = true;
             return false;
         }
 
-        if (g.jNode) {
-            // Сравниваем текущий минимум и j
-            startBlink(g.minNode, g.jNode);
+        // j на голове — внутренний цикл окончен
+        if (g.jNode == g.head) {
+            g.innerStarted = false;
+            g.jNode = nullptr;
+            g.comparing1 = g.comparing2 = nullptr;
+            g.phase = PhaseMove;
             return false;
         }
 
-        // Конец внутреннего цикла (j дошел до конца)
-        g.innerStarted = false;
-        g.jNode = nullptr;
-        g.comparing1 = g.comparing2 = nullptr;
-        
-        // Меняем местами i-элемент и найденный минимум
-        if (g.iNode && g.minNode && g.iNode != g.minNode) {
-            std::swap(g.iNode->value, g.minNode->value);
-            g.swaps++;
+        // ищем предшественника j
+        Node* prev = g.head;
+        while (prev && prev->next != g.jNode) prev = prev->next;
+
+        if (!prev) {
+            g.innerStarted = false;
+            g.jNode = nullptr;
+            g.phase = PhaseMove;
+            return false;
         }
-        
-        g.pass++;
-        g.phase = PhaseMove;
+
+        startBlink(prev, g.jNode);
         return false;
     }
 
-    // --- PhaseAction: делаем сравнение ---
     if (g.phase == PhaseAction) {
-        g.comparing1 = g.minNode;
-        g.comparing2 = g.jNode;
         g.comparisons++;
 
-        // Если нашли элемент меньше текущего минимума
-        if (g.jNode->value < g.minNode->value) {
-            g.minNode = g.jNode;
+        if (g.comparing1->value > g.comparing2->value) {
+            std::swap(g.comparing1->value, g.comparing2->value);
+            g.swaps++;
+            g.jNode = g.comparing1;   // сдвигаем j назад
+        } else {
+            // некуда двигать — внутренний цикл окончен
+            g.innerStarted = false;
+            g.jNode = nullptr;
         }
-        
-        g.jNode = g.jNode->next;
+
         g.comparing1 = g.comparing2 = nullptr;
-        g.phase = PhaseMove; // Следующий тик покажет перемещение индексов
+        g.phase = PhaseMove;
         return false;
     }
 
@@ -283,7 +253,7 @@ bool someSort()
 }
 
 // ============================================================
-//                   Рисуем bars. Эту функцию смотрим внимательно
+//                     Отрисовка
 // ============================================================
 
 void drawBars(QPainter &p, int w, int h)
@@ -306,17 +276,14 @@ void drawBars(QPainter &p, int w, int h)
         if (barH < 4) barH = 4;
         int y = h - barH - 32;
 
-        QColor color(55, 140, 210);   // обычный
+        QColor color(55, 140, 210);
 
-        // Жёлтый — внутренний индекс j
         if (node == g.jNode)
             color = QColor(240, 190, 40);
 
-        // Зелёный — внешний индекс i (приоритет выше)
         if (node == g.iNode)
             color = QColor(45, 185, 85);
 
-        // Красный — сравнение / мигание (самый высокий приоритет)
         if (node == g.comparing1 || node == g.comparing2) {
             if (g.phase == PhaseBlink && g.blinkLeft > 0)
                 color = blinkOn ? QColor(255, 65, 65) : QColor(90, 30, 30);
@@ -328,7 +295,6 @@ void drawBars(QPainter &p, int w, int h)
         p.setPen(Qt::NoPen);
         p.drawRoundedRect(x, y, barW, barH, 4, 4);
 
-        // значение
         p.setPen(QColor(220, 220, 220));
         p.setFont(QFont("Segoe UI", 9));
         p.drawText(x - 1, h - 24, barW + 2, 18,
@@ -338,14 +304,13 @@ void drawBars(QPainter &p, int w, int h)
         x += barW + gap;
     }
 
-    // Легенда
     p.setPen(QColor(160, 160, 160));
     p.setFont(QFont("Segoe UI", 10));
-    p.drawText(12, 18, "Зелёный = i (внешний)    Жёлтый = j (внутренний)    Красный + мигание = сравнение");
+    p.drawText(12, 18, "Зелёный = i    Жёлтый = j    Красный + мигание = сравнение");
 }
 
 // ============================================================
-//                    Здесь виджеты. Нужны нам для организации визуального интерфейса. Это Классы.
+//                     Виджеты
 // ============================================================
 
 class Canvas : public QWidget
@@ -368,17 +333,14 @@ class MainWindow : public QWidget
 {
     Q_OBJECT
 public:
-    //Создаем окно
     MainWindow(QWidget *parent = nullptr) : QWidget(parent)
     {
-        setWindowTitle("Визуализация сортировок — наглядные индексы (Qt 5.15)");
+        setWindowTitle("Визуализация сортировок (Qt 5.15)");
         resize(960, 660);
 
         comboAlgo = new QComboBox;
         comboAlgo->addItem("Bubble Sort");
-        comboAlgo->addItem("Selection Sort");
-
-
+        comboAlgo->addItem("Insertion Sort");
 
         comboType = new QComboBox;
         comboType->addItem("Случайный");
@@ -444,7 +406,6 @@ public:
         timer = new QTimer(this);
 
         connect(timer, &QTimer::timeout, this, &MainWindow::onTimer);
-
         connect(btnStart,    &QPushButton::clicked, this, &MainWindow::onStart);
         connect(btnPause,    &QPushButton::clicked, this, &MainWindow::onPause);
         connect(btnReset,    &QPushButton::clicked, this, &MainWindow::onReset);
@@ -473,26 +434,19 @@ private slots:
     {
         if (!g.running || g.finished) return;
 
-        // ----- Фаза мигания -----
         if (g.phase == PhaseBlink) {
             if (g.blinkLeft > 0) {
                 g.blinkLeft--;
                 canvas->update();
                 return;
             }
-            // Мигание закончилось → переходим к действию
             g.phase = PhaseAction;
-            // сразу выполняем действие в этом же тике
         }
 
-        // ----- Движение индексов или действие -----
         bool done = false;
-
-        // Разберитесь, как работает оператор switch!!!!!!!
-
         switch (g.algo) {
-        case 0: done = stepBubble();     break;
-        case 1: done = someSort();   break;
+        case 0: done = stepBubble();    break;
+        case 1: done = stepInsertion(); break;
         }
 
         updateStats();
@@ -565,12 +519,9 @@ private slots:
     }
 
 private:
-    //Обновление статуса
     void updateStats()
     {
-        // что здесь объявляем????
-        const char* names[] = {"Bubble", "Selection"};
-
+        const char* names[] = {"Bubble", "Insertion"};
         statsLabel->setText(
             QString("[%1]   Сравнений: %2    Обменов: %3    Элементов: %4")
                 .arg(names[g.algo])
@@ -579,7 +530,6 @@ private:
                 .arg(g.size));
     }
 
-    //Объявляем указатели на виджеты
     QComboBox   *comboAlgo;
     QComboBox   *comboType;
     QSpinBox    *spinMin;
