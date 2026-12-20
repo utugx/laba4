@@ -185,7 +185,7 @@ bool stepBubble()
     return false;
 }
 
-// -------------------- Insertion (swap-вариант) --------------------
+// -------------------- Insertion --------------------
 bool stepInsertion()
 {
     if (!g.head || g.size < 2) return true;
@@ -195,55 +195,47 @@ bool stepInsertion()
             if (g.pass >= g.size - 1) return true;
             g.pass++;
 
-            // ставим iNode на позицию pass
+            // iNode на позицию pass
             g.iNode = g.head;
             for (int k = 0; k < g.pass; ++k) {
                 g.iNode = g.iNode->next;
                 if (!g.iNode) return true;
             }
 
-            g.jNode = g.iNode;
+            // key = значение iNode
+            g.carry = g.iNode->value;
+
+            // ищем j первый узел где value > key
+            g.jNode = g.head;
+            while (g.jNode != g.iNode && g.jNode->value <= g.carry) {
+                g.jNode = g.jNode->next;
+            }
+
+            // ключ уже на своём месте сдвигать нечего
+            if (g.jNode == g.iNode) {
+                g.jNode = nullptr;
+                return false;
+            }
+
             g.innerStarted = true;
-            return false;
+            startBlink(g.jNode, g.iNode);
         }
-
-        // j на голове — внутренний цикл окончен
-        if (g.jNode == g.head) {
-            g.innerStarted = false;
-            g.jNode = nullptr;
-            g.comparing1 = g.comparing2 = nullptr;
-            g.phase = PhaseMove;
-            return false;
-        }
-
-        // ищем предшественника j
-        Node* prev = g.head;
-        while (prev && prev->next != g.jNode) prev = prev->next;
-
-        if (!prev) {
-            g.innerStarted = false;
-            g.jNode = nullptr;
-            g.phase = PhaseMove;
-            return false;
-        }
-
-        startBlink(prev, g.jNode);
         return false;
     }
 
     if (g.phase == PhaseAction) {
-        g.comparisons++;
-
-        if (g.comparing1->value > g.comparing2->value) {
-            std::swap(g.comparing1->value, g.comparing2->value);
-            g.swaps++;
-            g.jNode = g.comparing1;   // сдвигаем j назад
-        } else {
-            // некуда двигать — внутренний цикл окончен
-            g.innerStarted = false;
-            g.jNode = nullptr;
+        Node* cur = g.jNode;
+        while (cur) {
+            int temp = cur->value;
+            cur->value = g.carry;
+            g.carry = temp;
+            g.swaps++;                     // считаем сдвиги
+            if (cur == g.iNode) break;
+            cur = cur->next;
         }
 
+        g.innerStarted = false;
+        g.jNode = nullptr;
         g.comparing1 = g.comparing2 = nullptr;
         g.phase = PhaseMove;
         return false;

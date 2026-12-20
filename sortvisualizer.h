@@ -36,6 +36,7 @@ struct State {
     Node* iNode;       // внешний индекс (зелёный)
     Node* jNode;       // внутренний индекс (жёлтый)
     Node* minNode;     // задел под selection, сейчас не используется
+    int   carry;
     bool  innerStarted; // внутренний цикл уже начат
 
     Node* comparing1;  // первый сравниваемый узел
