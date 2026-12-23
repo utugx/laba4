@@ -75,7 +75,7 @@ int findMax(Node* head);
 int* createArray(int size, int minVal, int maxVal, int type);
 
 // генерирует новые данные, строит список и обновляет size/maxValue в состоянии g
-void generateNewData();
+void generateNewData(int size);
 
 // сбрасывает состояние алгоритма: индексы, фазы, счётчики, флаги запуска
 void resetAlgorithmState();

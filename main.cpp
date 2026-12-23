@@ -16,7 +16,7 @@
 #include <QPainter>
 #include <QPaintEvent>
 #include <QRandomGenerator>
-#include <algorithm>
+#include <algorithm>          
 #include "sortvisualizer.h"
 
 State g;
@@ -91,14 +91,18 @@ int* createArray(int size, int minVal, int maxVal, int type) {
     return arr;
 }
 
-void generateNewData()
+void generateNewData(int size)
 {
-    const int SIZE = 16;
-    int *arr = createArray(SIZE, g.genMin, g.genMax, g.arrayType);
-    buildListFromArray(&(g.head), arr, SIZE);
+    // размер пришёл снаружи, проверяем что он корректный
+    if (size <= 0) return;
+
+    int *arr = createArray(size, g.genMin, g.genMax, g.arrayType);
+    if (!arr) return;   // не смогли выделить массив, старые данные остаются
+
+    buildListFromArray(&(g.head), arr, size);
     delete[] arr;
 
-    g.size     = SIZE;
+    g.size     = size;
     g.maxValue = findMax(g.head);
     if (g.maxValue < 1) g.maxValue = 1;
 }
@@ -321,7 +325,7 @@ protected:
     }
 };
 
-class MainWindow : public QWidget
+class MainWindow : public QWidget//стоп
 {
     Q_OBJECT
 public:
@@ -413,7 +417,7 @@ public:
         g.speedMs = 220;
         g.algo = 0;
 
-        generateNewData();
+        generateNewData(16);
         resetAlgorithmState();
         updateStats();
         canvas->update();
@@ -476,7 +480,7 @@ private slots:
     void onReset()
     {
         timer->stop();
-        generateNewData();
+        generateNewData(16);
         resetAlgorithmState();
         updateStats();
         canvas->update();
@@ -489,7 +493,7 @@ private slots:
         g.genMin    = spinMin->value();
         g.genMax    = spinMax->value();
         g.arrayType = comboType->currentIndex();
-        generateNewData();
+        generateNewData(16);
         resetAlgorithmState();
         updateStats();
         canvas->update();
