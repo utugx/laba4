@@ -18,6 +18,7 @@
 #include <QRandomGenerator>
 #include <algorithm>          
 #include "sortvisualizer.h"
+#include <cstdlib>
 
 State g;
 
@@ -25,88 +26,98 @@ State g;
 //                     Список
 // ============================================================
 
-Node* createNode(int value)
-{
-    Node* n = new Node;
+
+Node* createNode(int value){
+    Node* n = (Node*)malloc(sizeof(Node));
+    if (!n) return nullptr;
     n->value = value;
-    n->next  = nullptr;
+    n->next = nullptr;
     return n;
 }
 
 // двойной указатель чтобы обнулить g.head снаружи
-void clearList(Node** head)
-{
-    while (*head != nullptr) {
+void clearList(Node** head){
+    while (*head != nullptr){
         Node* temp = *head;
         *head = (*head)->next;
-        delete temp;
+        free(temp);             
     }
 }
 
-void buildListFromArray(Node** head, int *mas, int size)
-{
+void buildListFromArray(Node** head, int *mas, int size){
     clearList(head);
     if (size <= 0) return;
 
     *head = createNode(mas[0]);
+    if (!*head) return;          
     Node* current = *head;
 
-    for (int i = 1; i < size; ++i) {
-        current->next = createNode(mas[i]);
-        current = current->next;
+    for (int i = 1; i < size; i++){
+        Node* next = createNode(mas[i]);
+        if (!next) {
+            clearList(head);
+            return;
+        }
+        current->next = next;
+        current = next;
     }
 }
 
-int findMax(Node* head)
-{
-    if (!head) return 1;
+int findMax(Node* head){
+    if (!head) return 0;
     int m = head->value;
-    for (Node* p = head->next; p; p = p->next)
+    for (Node* p = head->next; p != nullptr; p = p->next)
         if (p->value > m) m = p->value;
     return m;
 }
 
-// ============================================================
-//                     Генерация
-// ============================================================
+int* createArray( int n, int mnval, int mxval, int mod) {
+    if (n <= 0) return NULL;
+    if (mxval < mnval) {     
+        int k = mxval;
+        mxval = mnval;
+        mnval = k;
+    }
 
-int* createArray(int size, int minVal, int maxVal, int type) {
-    int* arr = new int[size];
-    QRandomGenerator* rng = QRandomGenerator::global();
+    int i, gap = 0, cntV = mxval - mnval + 1;
+    int *mas = (int*)malloc(n * sizeof(int));
 
-    for (int i = 0; i < size; ++i) {
-        if (type == 0) {
-            arr[i] = rng->bounded(minVal, maxVal + 1);
-        } else if (type == 1) {
-            arr[i] = maxVal - (maxVal - minVal) * i / (size > 1 ? size - 1 : 1);
-        } else if (type == 2) {
-            arr[i] = minVal + (maxVal - minVal) * i / (size > 1 ? size - 1 : 1);
-            if (i > 0 && rng->bounded(100) < 20) {
-                std::swap(arr[i], arr[i-1]);
-            }
+    if (mas == NULL) return NULL;
+
+    if (n > cntV) gap = n - cntV;
+
+    for (i = 0; i < n; i++) {
+        if (mod == 0) {
+            int val = mnval + i - gap;
+            if (val < mnval) val = mnval;
+            if (val > mxval) val = mxval;
+            mas[i] = val;
+        } else if (mod == 1) {
+            int val = mxval - i + gap;
+            if (val < mnval) val = mnval;
+            if (val > mxval) val = mxval;
+            mas[i] = val;
         } else {
-            arr[i] = minVal + rng->bounded(0, 4);
+            mas[i] = mnval + rand() % cntV;
         }
     }
-    return arr;
+    return mas;
 }
 
 void generateNewData(int size)
 {
-    // размер пришёл снаружи, проверяем что он корректный
     if (size <= 0) return;
 
     int *arr = createArray(size, g.genMin, g.genMax, g.arrayType);
-    if (!arr) return;   // не смогли выделить массив, старые данные остаются
+    if (!arr) return;
 
     buildListFromArray(&(g.head), arr, size);
-    delete[] arr;
+    free(arr);                   
 
     g.size     = size;
     g.maxValue = findMax(g.head);
     if (g.maxValue < 1) g.maxValue = 1;
 }
-
 // ============================================================
 void resetAlgorithmState()
 {
@@ -137,8 +148,8 @@ void startBlink(Node* a, Node* b)
 {
     g.comparing1 = a;
     g.comparing2 = b;
-    g.blinkLeft  = 5;
-    g.phase      = PhaseBlink;
+    g.blinkLeft = 5;
+    g.phase = PhaseBlink;
 }
 
 // -------------------- Bubble --------------------
@@ -325,7 +336,7 @@ protected:
     }
 };
 
-class MainWindow : public QWidget//стоп
+class MainWindow : public QWidget
 {
     Q_OBJECT
 public:
@@ -530,7 +541,7 @@ private:
     QComboBox   *comboType;
     QSpinBox    *spinMin;
     QSpinBox    *spinMax;
-    QPushButton *btnGenerate;
+    QPushButton *btnGenerate; 
     QSlider     *sliderSpeed;
     QLabel      *lblSpeed;
     QPushButton *btnStart;
