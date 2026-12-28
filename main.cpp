@@ -350,10 +350,9 @@ public:
         comboAlgo->addItem("Insertion Sort");
 
         comboType = new QComboBox;
+        comboType->addItem("По возрастанию");
+        comboType->addItem("По убыванию");
         comboType->addItem("Случайный");
-        comboType->addItem("Обратный порядок");
-        comboType->addItem("Почти отсортированный");
-        comboType->addItem("Мало уникальных");
 
         spinMin = new QSpinBox;
         spinMin->setRange(1, 999);
